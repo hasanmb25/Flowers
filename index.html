@@ -2,43 +2,805 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Flowers</title>
+<meta name="description" content="Three generative 3D flowers with live synthesized music, drawn point by point in raw WebGL.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Flowers">
+<meta property="og:description" content="Three generative 3D flowers with live synthesized music, drawn point by point in raw WebGL.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hasanmb25.github.io/Flowers/">
+<meta property="og:image" content="https://hasanmb25.github.io/Flowers/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Cg fill='%234a74ff'%3E%3Cellipse cy='-8' rx='5' ry='8'/%3E%3Cellipse cy='-8' rx='5' ry='8' transform='rotate(72)'/%3E%3Cellipse cy='-8' rx='5' ry='8' transform='rotate(144)'/%3E%3Cellipse cy='-8' rx='5' ry='8' transform='rotate(216)'/%3E%3Cellipse cy='-8' rx='5' ry='8' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='4' fill='%23ffb27a'/%3E%3C/svg%3E">
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center;
-    background: #07080d; color: #e8e8ee;
-    font-family: Georgia, "Times New Roman", serif;
+  @property --accent{syntax:'<color>';inherits:true;initial-value:#ffb27a}
+  :root{--accent:#ffb27a;--ink:#eef3ff;--soft:rgba(225,233,255,.72);--dim:rgba(225,233,255,.5);
+    --serif:Georgia,'Times New Roman',serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif;
+    --pad:clamp(22px,4.4vw,68px);color-scheme:dark;transition:--accent 1.4s ease}
+  *{box-sizing:border-box}
+  html{background:#000}
+  body{margin:0;min-height:100vh;min-height:100svh;color:var(--ink);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .scrim{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.5) 28%,transparent 56%)}
+  .page{position:relative;min-height:100vh;min-height:100svh;padding:var(--pad);display:grid;grid-template-rows:auto 1fr auto;gap:clamp(20px,4vh,48px);pointer-events:none;transition:opacity .5s ease}
+  .page a,.page button{pointer-events:auto}
+
+  h1{margin:0 0 10px;font:400 24px/1.2 var(--serif);letter-spacing:.02em}
+  .lead{margin:0;max-width:36ch;color:var(--soft);text-wrap:pretty}
+
+  .show{align-self:center}
+  .names{list-style:none;margin:0 0 clamp(20px,3.4vh,36px);padding:0}
+  .names a{display:inline-block;padding:.07em 0;font:400 clamp(42px,min(6vw,11vh),98px)/1.06 var(--serif);letter-spacing:-.025em;color:var(--dim);text-decoration:none;transition:color .6s ease,text-shadow 1.2s ease}
+  .names a:hover{color:var(--ink)}
+  .names a.on{color:var(--ink);text-shadow:0 0 .7em color-mix(in srgb,var(--accent) 55%,transparent)}
+  .notes{display:grid}
+  .note{grid-area:1/1;max-width:38ch;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+  .note.on{opacity:1;visibility:visible;transform:none;transition:opacity .9s ease .25s,transform .9s cubic-bezier(.2,.7,.2,1) .25s,visibility 0s}
+  .note p{margin:0 0 20px;color:var(--soft);text-wrap:pretty}
+  .note i{font:italic 400 1.08em var(--serif);color:var(--accent)}
+  .enter{display:inline-block;padding:12px 24px;border-radius:999px;background:var(--accent);color:#000;font-weight:600;font-size:15px;line-height:1.4;text-decoration:none;transition:box-shadow .4s ease}
+  .enter:hover{box-shadow:0 0 34px -2px var(--accent)}
+
+  footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 28px;font-size:14px;color:var(--soft)}
+  footer a,footer button{font:inherit;color:inherit;background:none;border:0;padding:8px 0;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(225,233,255,.3);text-underline-offset:5px;transition:color .3s,text-decoration-color .3s}
+  footer a:hover,footer button:hover{color:var(--ink);text-decoration-color:var(--accent)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:4px}
+  .enter:focus-visible{border-radius:999px;outline-offset:4px}
+
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .55s ease .25s}
+  body.leaving .page{opacity:0}
+  body.leaving #fade{opacity:1}
+
+  @media (max-width:760px),(max-aspect-ratio:1/1){
+    .scrim{background:linear-gradient(0deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.72) 36%,transparent 56%,transparent 78%,rgba(0,0,0,.7) 90%)}
+    .show{align-self:end}
+    .names a{font-size:clamp(38px,11.4vw,76px)}
+    .page{gap:18px}
   }
-  main { width: min(680px, 92vw); padding: 48px 0; }
-  h1 { font-weight: 400; font-size: clamp(2.4rem, 8vw, 4rem); margin: 0 0 8px; letter-spacing: .02em; }
-  p.lead { color: #9a9aaa; margin: 0 0 36px; line-height: 1.6; }
-  a.card {
-    display: flex; justify-content: space-between; align-items: baseline;
-    padding: 20px 22px; margin-bottom: 12px; border: 1px solid #23242f;
-    border-radius: 10px; color: inherit; text-decoration: none;
-    transition: border-color .2s, background .2s, transform .2s;
-  }
-  a.card:hover { border-color: #5b6cff; background: #0e1018; transform: translateX(4px); }
-  .num { color: #6d6d80; font-size: .9rem; margin-right: 16px; }
-  .name { font-size: 1.4rem; flex: 1; }
-  .file { color: #6d6d80; font: .8rem ui-monospace, Consolas, monospace; }
-  footer { margin-top: 28px; font-size: .85rem; }
-  footer a { color: #8b97ff; }
+  @media (prefers-reduced-motion:reduce){*,:root{transition-duration:.01s!important;transition-delay:0s!important}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Flowers</h1>
-  <p class="lead">Generative, audio-reactive 3D flower scenes built with raw WebGL and the Web Audio API. Click a scene to open it. Sound starts on first interaction.</p>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="scrim"></div>
 
-  <a class="card" href="midnight-bloom.html"><span class="num">I</span><span class="name">Midnight Bloom</span><span class="file">midnight-bloom.html</span></a>
-  <a class="card" href="moonglow.html"><span class="num">II</span><span class="name">Moonglow</span><span class="file">moonglow.html</span></a>
-  <a class="card" href="ember-lily.html"><span class="num">III</span><span class="name">Ember Lily</span><span class="file">ember-lily.html</span></a>
+<div class="page">
+  <header>
+    <h1>Flowers</h1>
+    <p class="lead">Three flowers grown from points of light. Everything you see and hear is made by code, live in your browser.</p>
+  </header>
 
-  <footer><a href="https://github.com/hasanmb25/Flowers">View source on GitHub</a></footer>
-</main>
+  <main class="show">
+    <ul class="names">
+      <li><a class="on" href="midnight-bloom.html">Midnight Bloom</a></li>
+      <li><a href="moonglow.html">Moonglow</a></li>
+      <li><a href="ember-lily.html">Ember Lily</a></li>
+    </ul>
+    <div class="notes">
+      <div class="note on">
+        <p>Blue satin petals with an ember at the heart. Plays <i>Dewfall Nocturne</i>, electric piano in D with falling drops of dew.</p>
+        <a class="enter" href="midnight-bloom.html">Open Midnight Bloom</a>
+      </div>
+      <div class="note">
+        <p>A crocus that lights the moss around it. Plays <i>Lumen</i>, glass chimes in E over slow pads and night wind.</p>
+        <a class="enter" href="moonglow.html">Open Moonglow</a>
+      </div>
+      <div class="note">
+        <p>A lily caught between cold cyan and warm orange light. Plays <i>Ember &amp; Ice</i>, harp and music box over a low cello.</p>
+        <a class="enter" href="ember-lily.html">Open Ember Lily</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button id="pause" type="button">Pause motion</button>
+    <a href="https://github.com/hasanmb25/Flowers">Source on GitHub</a>
+  </footer>
+</div>
+<div id="fade"></div>
+
+<script>
+'use strict';
+// ================= the garden: grows the same three flowers as the scene pages =================
+// Runs inside a worker, so the page never stutters. Each flower is thinned to N points and
+// ordered by angle and radius, so point i of one flower has a natural partner in the next.
+function garden(N, emit) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  let _s = 1;
+  function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+  const rnd = (a, b) => a + rand() * (b - a);
+  const pick = arr => arr[(rand() * arr.length) | 0];
+  const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+  const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul3 = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
+  const scl = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
+  let LIGHT = norm([-0.35, 0.55, 0.78]);
+
+  // layers: opaque points, hair lines, connection lines, additive glow (dew/pollen/sparks), bokeh discs
+  const PTS = [], HAIR = [], CONN = [], GLOW = [], BOKEH = [], surfSamples = [];
+  const Z3 = [0, 0, 0];
+  function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag); }
+  // glow point: v = [size multiplier, twinkle amount, 0]
+  function addGlow(p, c, size, tw = 0.35) { put(GLOW, p, c, [size, tw, 0], rand(), 0); }
+  function addDew(p, n, c, size, tw = 0.35) { addGlow(add3(p, n, 0.006), c, size, tw); }
+
+  function frame(center, axis) {
+    const Z = norm(axis);
+    let X = cross([0, 1, 0], Z); if (Math.hypot(...X) < 1e-3) X = [1, 0, 0]; X = norm(X);
+    const Y = cross(Z, X);
+    return {
+      pt: p => [center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+      dir: p => [X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+    };
+  }
+
+  function petalSurface(o) {
+    const N = 140, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
+    let r = 0.03 * o.L, z = 0;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, ph = o.phi0 + o.a1 * u + o.a2 * u * u * u;
+      R[i] = r; Zt[i] = z; PH[i] = ph;
+      r += Math.sin(ph) * o.L / N; z += Math.cos(ph) * o.L / N;
+    }
+    const ca = Math.cos(o.az), sa = Math.sin(o.az);
+    const width = o.width ? (u => o.W * o.width(clamp(u, 0, 1)))
+      : (u => o.W * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.78)), 0.72));
+    function pos(u, v) {
+      const uc = clamp(u, 0, 1), f = uc * N, i = Math.min(N - 1, f | 0), t = f - i;
+      const rr = R[i] + (R[i + 1] - R[i]) * t, zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t, ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+      const w = width(uc);
+      const nr = -Math.cos(ph), nz = Math.sin(ph);
+      const tw = o.tw * uc, ct = Math.cos(tw), st = Math.sin(tw);
+      const off = w * (-o.k * v * v
+        + o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.3) * v * v * smooth(0.15, 0.6, uc)
+        + o.ruf * 0.5 * Math.sin(uc * o.fr * 2.3 + o.ph * 2 - v * 2.0) * Math.abs(v) * v * v * uc
+        - 0.10 * Math.exp(-(v * v) / 0.02));
+      const sv = v * w;
+      const sideAmt = sv * ct - off * st, nAmt = sv * st + off * ct;
+      const rad = rr + nr * nAmt, zloc = zz + nz * nAmt, tang = sideAmt + o.bend * uc * uc * o.L;
+      return [ca * rad - sa * tang, sa * rad + ca * tang, zloc];
+    }
+    function inner(u) { const i = Math.round(clamp(u, 0, 1) * N), ph = PH[i]; return [-Math.cos(ph) * ca, -Math.cos(ph) * sa, Math.sin(ph)]; }
+    return { pos, width, inner };
+  }
+
+  // st = style: { color(u,v,av,front,W,n,diff), dew, dewCol, dewSize(u), bloom, bloomK, hairBase, hairTip, hairLen, hairK, uPow }
+  function addPetal(fr, o, st, nPts, nHair) {
+    const S = petalSurface(o);
+    for (let i = 0; i < nPts; i++) {
+      const u = Math.pow(rand(), st.uPow || 0.85), v = rnd(-1, 1), av = Math.abs(v);
+      const P = S.pos(u, v), e = 0.004, Pu = S.pos(u + e, v), Pv = S.pos(u, v + e);
+      let nl = norm(cross(sub3(Pu, P), sub3(Pv, P)));
+      if (dot(nl, S.inner(u)) < 0) nl = mul3(nl, -1);
+      let n = fr.dir(nl);
+      const W = fr.pt(P);
+      const front = n[2] > 0; if (!front) n = mul3(n, -1);
+      const diff = Math.max(0, dot(n, LIGHT));
+      const c = st.color(u, v, av, front, W, n, diff);
+      put(PTS, W, c, Z3, rand(), 0);
+      if (i % 14 === 0) surfSamples.push(W);
+      if (st.dew && front && rand() < st.dew) {
+        const size = st.dewSize ? st.dewSize(u) : (rand() < 0.08 ? rnd(3.2, 5) : rnd(1.2, 2.4));
+        addDew(W, n, scl(st.dewCol, rnd(0.45, 1)), size, 0.35);
+      }
+      if (st.bloom && rand() < st.bloom) addGlow(W, scl(c, st.bloomK), rnd(7, 12), 0.08);
+    }
+    const hl = st.hairLen ?? 1, hk = st.hairK ?? 1;
+    for (let i = 0; i < nHair; i++) {
+      const u = 0.06 + 0.94 * Math.pow(rand(), 0.8), v = rand() < 0.5 ? -1 : 1;
+      const P = S.pos(u, v), Q = S.pos(Math.min(1.02, u + 0.03 * rnd(-1, 2)), v * 1.3);
+      let d = norm(sub3(Q, P));
+      d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
+      const len = o.L * rnd(0.025, 0.075) * (rand() < 0.08 ? 2.2 : 1) * hl;
+      const W = fr.pt(P), V = mul3(fr.dir(d), len), seed = rand();
+      put(HAIR, W, scl(st.hairBase, hk), V, seed, 0); put(HAIR, W, scl(st.hairTip, hk), V, seed, 1);
+    }
+  }
+
+  // tube along a quadratic bezier (stems, filaments, grass)
+  const bez = (a, c, b, t) => { const m = 1 - t; return [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * c[q] + t * t * b[q]); };
+  const bezT = (a, c, b, t) => { const m = 1 - t; return norm([0, 1, 2].map(q => 2 * m * (c[q] - a[q]) + 2 * t * (b[q] - c[q]))); };
+  function addTube(a, c, b, radFn, nPts, colFn, sampleEvery = 40) {
+    for (let i = 0; i < nPts; i++) {
+      const t = rand(), P = bez(a, c, b, t), T = bezT(a, c, b, t);
+      let N1 = cross(T, [0, 0, 1]); if (Math.hypot(...N1) < 1e-3) N1 = cross(T, [1, 0, 0]); N1 = norm(N1);
+      const N2 = cross(T, N1), th = rnd(0, TAU), cs = Math.cos(th), sn = Math.sin(th);
+      const n = [N1[0] * cs + N2[0] * sn, N1[1] * cs + N2[1] * sn, N1[2] * cs + N2[2] * sn];
+      const p = add3(P, n, radFn(t));
+      put(PTS, p, colFn(t, n, Math.max(0, dot(n, LIGHT)), p), Z3, rand(), 0);
+      if (i % sampleEvery === 0) surfSamples.push(p);
+    }
+  }
+
+  // keep PTS from index `from`, recentre on c, scale by s and gain, fade stems out towards the ground
+  function harvest(id, from, hairFrom, glowFrom, c, s, stemFade, gain = 1) {
+    const total = PTS.length / 11 - from, ids = new Uint32Array(N), key = new Float32Array(N);
+    const all = new Uint32Array(total); for (let i = 0; i < total; i++) all[i] = from + i;
+    for (let i = 0; i < N; i++) {
+      if (i < total) { const j = i + (Math.random() * (total - i) | 0), x = all[i]; all[i] = all[j]; all[j] = x; ids[i] = all[i]; }
+      else ids[i] = all[Math.random() * total | 0];
+      const o = ids[i] * 11, x = PTS[o] - c[0], y = PTS[o + 1] - c[1];
+      key[i] = Math.floor((Math.atan2(y, x) / TAU + 0.5) * 220) * 10 + Math.min(9, Math.hypot(x, y));
+    }
+    const order = new Uint32Array(N); for (let i = 0; i < N; i++) order[i] = i;
+    order.sort((a, b) => key[a] - key[b]);
+    const dim = y => stemFade ? smooth(-2.5, -0.9, y) : 1;
+    const pos = new Float32Array(N * 3), col = new Uint8Array(N * 4);
+    for (let i = 0; i < N; i++) {
+      const o = ids[order[i]] * 11, y = (PTS[o + 1] - c[1]) * s, d = 255 * gain * dim(y);
+      pos[i * 3] = (PTS[o] - c[0]) * s; pos[i * 3 + 1] = y; pos[i * 3 + 2] = (PTS[o + 2] - c[2]) * s;
+      for (let q = 0; q < 3; q++) col[i * 4 + q] = clamp(PTS[o + 3 + q]) * d;
+      col[i * 4 + 3] = Math.random() * 256;
+    }
+    const extra = (arr, from) => {
+      const out = new Float32Array(arr.slice(from));
+      for (let o = 0; o < out.length; o += 11) for (let q = 0; q < 3; q++) out[o + q] = (out[o + q] - c[q]) * s;
+      return out;
+    };
+    const hair = extra(HAIR, hairFrom), glow = extra(GLOW, glowFrom);
+    for (const a of [PTS, HAIR, CONN, GLOW, BOKEH, surfSamples]) a.length = 0;
+    emit({ id, pos, col, hair, glow }, [pos.buffer, col.buffer, hair.buffer, glow.buffer]);
+  }
+
+  { // ---------- Midnight Bloom ----------
+    _s = 51207;
+    LIGHT = norm([-0.45, 0.6, 0.66]);
+
+    const COL = {
+      ink: [0.04, 0.05, 0.24], navy: [0.09, 0.14, 0.55], royal: [0.25, 0.42, 1.0], sheen: [0.6, 0.72, 1.0],
+      ember: [1.0, 0.58, 0.32], rose: [0.96, 0.40, 0.60], throat: [0.45, 0.05, 0.18], back: [0.05, 0.07, 0.28],
+    };
+    // broad, round-tipped petal outline
+    const fan = u => Math.pow(u, 0.55) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 3.2)));
+
+    const leafStyle = (b, dark = [0.03, 0.13, 0.06], light = [0.14, 0.34, 0.13]) => ({
+      dew: 0.004 * b, dewCol: [0.55, 0.75, 0.65],
+      color(u, v, av, front, W, n, diff) {
+        let c = mix3(dark, light, 0.25 + 0.5 * rand() * u); if (av < 0.05) c = mix3(c, light, 0.6);
+        return scl(c, (0.3 + 0.8 * diff) * b * (0.85 + 0.3 * rand()));
+      },
+      hairBase: [0.3, 0.45, 0.25], hairTip: [0.55, 0.7, 0.45], hairLen: 0.5, hairK: b,
+    });
+
+    const bloomStyle = {
+      dew: 0.007, dewCol: [0.78, 0.86, 1.0],
+      color(u, v, av, front, W, n, diff) {
+        let c;
+        if (front) {
+          c = mix3(COL.navy, COL.royal, smooth(0.1, 1.0, 0.5 * u + 0.6 * av));
+          const vein = Math.pow(Math.abs(Math.sin(v * (11 + 3 * u) + Math.sin(u * 6 + v * 2) * 0.7)), 14);
+          c = mix3(c, COL.ink, vein * (0.2 + 0.2 * Math.sin(u * 9 + v * 5) ** 2));
+          c = mix3(c, COL.sheen, smooth(0.86, 1.0, av) * 0.3);
+        } else c = mix3(COL.back, COL.navy, smooth(0.5, 1, av) * 0.6);
+        let sh = (0.32 + 0.9 * diff) * (0.6 + 0.4 * smooth(0, 0.25, u)) * (0.84 + 0.3 * rand());
+        if (rand() < 0.035) sh *= 1.6;                                 // sparkle grains
+        c = scl(c, sh);
+        const spec = Math.pow(Math.max(0, dot(n, norm(add3(LIGHT, [0, 0, 1])))), 24);   // satin sheen
+        c = mix3(c, [0.75, 0.82, 1.0], spec * 0.55);
+        if (front) {                                                   // glowing ember rays from the heart
+          const streak = 0.5 + 0.5 * Math.pow(Math.abs(Math.sin(v * 7.5 + u * 2.5)), 2);
+          const warm = clamp((1 - smooth(0.05, 0.6, u)) * (1 - smooth(0.2, 0.95, av)) * streak * 1.3);
+          c = mix3(c, scl(mix3(COL.ember, COL.rose, smooth(0.15, 0.7, av + u * 0.3)), 0.75 + 0.35 * rand()), warm);
+          c = mix3(c, scl(COL.throat, 0.8 + 0.4 * rand()), 1 - smooth(0.0, 0.11, u));
+          if (u < 0.4 && rand() < 0.004) addDew(W, n, [0.9, 0.6, 0.12], rnd(1, 1.8), 0.2);   // pollen dust
+        }
+        return c;
+      },
+      hairBase: [0.35, 0.45, 0.95], hairTip: [0.8, 0.88, 1.0], hairLen: 0.7,
+    };
+
+    function bloomStamens(fr, L) {
+      const base = rnd(0, TAU);
+      for (let i = 0; i < 7; i++) {
+        const a = base + i * TAU / 7 + rnd(-0.25, 0.25), ca = Math.cos(a), sa = Math.sin(a);
+        const len = L * rnd(0.17, 0.27), spread = rnd(0.25, 0.55), lean = rnd(-0.15, 0.15);
+        const at = t => [ca * spread * len * t * t - sa * lean * len * t, sa * spread * len * t * t + ca * lean * len * t, len * t];
+        for (let k = 0; k < 300; k++) {
+          const t = rand(), p = at(t), j = 0.006 * L;
+          put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]), scl(mix3([0.5, 0.06, 0.14], [0.95, 0.5, 0.25], t), rnd(0.7, 1.2)), Z3, rand(), 0);
+        }
+        const tip = at(1), ax = norm(sub3(tip, at(0.95))), al = 0.055 * L, rad = 0.016 * L;
+        const o1 = norm(cross(ax, [ca, sa, 0.2])), o2 = cross(ax, o1);
+        for (let k = 0; k < 450; k++) {                                 // curved golden anther
+          const s = rnd(-1, 1), th = rnd(0, TAU), r = rad * Math.sqrt(1 - s * s * 0.85);
+          const p = [0, 1, 2].map(q => tip[q] + ax[q] * s * al + (o1[q] * Math.cos(th) + o2[q] * Math.sin(th)) * r + o1[q] * s * s * al * 0.25);
+          put(PTS, fr.pt(p), scl(mix3([0.95, 0.62, 0.08], [1.0, 0.9, 0.35], rand()), rnd(0.8, 1.15)), Z3, rand(), 0);
+          if (k % 18 === 0) addGlow(fr.pt(p), [0.55, 0.35, 0.05], rnd(2, 3.5), 0.25);
+        }
+      }
+    }
+
+    function addBloom(c, a, L) {
+      const fr = frame(c, a), base = rnd(0, TAU);
+      for (let i = 0; i < 5; i++) {
+        addPetal(fr, {
+          L: L * rnd(0.93, 1.05), W: L * rnd(0.54, 0.6), az: base + i * TAU / 5 + rnd(-0.08, 0.08),
+          phi0: rnd(0.55, 0.72) + i * 0.04, a1: rnd(0.55, 0.75), a2: rnd(-0.15, 0.25),
+          tw: rnd(-0.7, 0.7), bend: rnd(-0.1, 0.1), k: rnd(0.06, 0.18),
+          ruf: rnd(0.2, 0.32), fr: rnd(9, 15), ph: rnd(0, TAU), width: fan,
+        }, bloomStyle, 58000, 500);
+      }
+      bloomStamens(fr, L);
+    }
+
+    function addBud(c, a, L) {
+      const fr = frame(c, a);
+      for (let i = 0; i < 7000; i++) {
+        const s = rand(), th = rnd(0, TAU), rib = Math.cos(5 * th);
+        const rad = 0.2 * L * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.65)), 0.85) * (1 + 0.06 * rib);
+        const p = fr.pt([rad * Math.cos(th), rad * Math.sin(th), s * L]);
+        const n = fr.dir(norm([Math.cos(th), Math.sin(th), 0.3 - s * 0.6]));
+        let col = mix3([0.10, 0.24, 0.08], [0.34, 0.55, 0.22], smooth(0.1, 0.8, s) * 0.7 + 0.3 * rand());
+        if (rib > 0.8) col = mix3(col, [0.45, 0.62, 0.3], 0.4);
+        put(PTS, p, scl(col, (0.3 + 0.85 * Math.max(0, dot(n, LIGHT))) * rnd(0.85, 1.15)), Z3, rand(), 0);
+        if (i % 14 === 0) surfSamples.push(p);
+        if (n[2] > 0 && rand() < 0.01) addDew(p, n, [0.6, 0.8, 0.7], rnd(1.1, 2.4), 0.35);
+        if (i % 25 === 0) {
+          const d = mul3(norm(add3(n, [rnd(-.4, .4), rnd(-.4, .4), rnd(-.4, .4)])), L * rnd(0.02, 0.05)), seed = rand();
+          put(HAIR, p, [0.45, 0.6, 0.35], d, seed, 0); put(HAIR, p, [0.8, 0.9, 0.7], d, seed, 1);
+        }
+      }
+      for (let k = 0; k < 3; k++)                                      // sepals
+        addPetal(fr, { L: L * 0.55, W: L * 0.08, az: k * TAU / 3 + rnd(-.3, .3), phi0: 0.35, a1: 0.3, a2: 0.4, tw: 0, bend: 0, k: 0.3, ruf: 0.05, fr: 6, ph: 0 }, leafStyle(0.9), 1200, 30);
+    }
+
+    function buildScene() {
+      // dim leaves far behind, standing in for the blurred foliage
+      const bg = leafStyle(0.45);
+      [[[-0.6, -2.5, -1.3], 2.25, 2.0], [[0.6, -2.6, -1.1], 1.0, 1.8], [[-1.6, -2.4, -1.8], 1.9, 1.7], [[1.9, -2.2, -1.6], 0.6, 1.5], [[-2.4, 0.4, -2.2], 2.7, 1.4]]
+        .forEach(([o, az, L]) => addPetal(frame(o, [0, 0.15, 1]), { L, W: L * 0.2, az, phi0: rnd(1.2, 1.4), a1: rnd(0.1, 0.3), a2: rnd(0, 0.3), tw: rnd(-0.5, 0.5), bend: rnd(-0.1, 0.1), k: 0.35, ruf: 0.04, fr: 7, ph: rnd(0, TAU) }, bg, 9000, 0));
+
+      const from = PTS.length / 11, hf = HAIR.length, gf = GLOW.length;        // skip the background leaves
+      const C = [-0.25, 0.25, 0.15], A = norm([-0.32, 0.3, 0.9]), L = 1.6;
+      const stemCol = (t, n, diff) => scl([0.12, 0.30, 0.10], (0.25 + 0.8 * diff) * rnd(0.8, 1.15));
+      addTube(add3(C, A, -0.2), [-0.15, -0.9, -0.35], [0.05, -2.9, -0.5], () => 0.05, 5000, stemCol);
+      const BUDS = [{ c: [1.75, 0.95, -0.35], a: [0.4, 1, 0.15], L: 0.46 }, { c: [2.0, 0.35, -0.45], a: [0.85, 0.55, 0.15], L: 0.38 }, { c: [1.8, -0.3, -0.4], a: [0.8, 0.2, 0.25], L: 0.33 }];
+      for (const b of BUDS) {
+        addTube(b.c, [b.c[0] - 0.15, b.c[1] - 0.8, b.c[2] - 0.1], [1.45, -2.9, -0.6], () => 0.022, 2200, stemCol);
+        addBud(b.c, norm(b.a), b.L);
+      }
+      addBloom(C, A, L);
+      harvest(0, from, hf, gf, [0.0, 0.2, 0.15], 1.08, true);
+    }
+    buildScene();
+  }
+  { // ---------- Moonglow ----------
+    _s = 90210;
+    LIGHT = norm([-0.2, 0.5, 0.85]);
+
+    const CC = { deep: [0.04, 0.1, 0.68], elec: [0.15, 0.38, 1.0], ice: [0.62, 0.8, 1.0] };
+    const GROUND = -1.55;
+    const groundY = (x, z) => GROUND + 0.06 * Math.sin(x * 1.7 + z * 0.9) + 0.04 * Math.sin(x * 3.1 - z * 2.3);
+    const MAINC = [0.0, -0.45, 0.35];
+    const oval = u => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.3)), 0.6);
+
+    function crocusStyle(b) {
+      return {
+        dew: 0.007 * b, dewCol: [0.7, 0.85, 1.0], bloom: 0.045, bloomK: 0.05 * b,
+        color(u, v, av, front, W, n, diff) {
+          const mid = 1 - smooth(0.0, 0.5, av);
+          let c;
+          if (front) {
+            c = mix3(CC.deep, CC.elec, 0.45 + 0.55 * smooth(0.05, 0.8, u));
+            c = mix3(c, CC.ice, mid * 0.5 * (1 - smooth(0.55, 1, u)) + (1 - smooth(0, 0.22, u)) * 0.55);
+          } else {
+            c = mix3(CC.deep, CC.elec, 0.35 + 0.65 * mid);
+            c = mix3(c, CC.ice, mid * smooth(0.15, 0.75, u) * 0.5);
+          }
+          const vein = Math.pow(Math.abs(Math.sin(v * 15 + u * 1.5)), 16);
+          c = mix3(c, CC.ice, vein * 0.25);
+          c = mix3(c, CC.deep, smooth(0.82, 1, av) * 0.45);
+          let sh = (0.6 + 0.55 * diff) * (0.85 + 0.3 * rand()) * b;
+          if (rand() < 0.04) sh *= 1.6;
+          return scl(c, sh);
+        },
+        hairBase: [0.3, 0.5, 1.0], hairTip: [0.75, 0.88, 1.0], hairLen: 0.6, hairK: b,
+      };
+    }
+
+    function addCrocus(center, axis, L, b, nPts, open = 1) {
+      const A = norm(axis), fr = frame(center, A), base = rnd(0, TAU), st = crocusStyle(b);
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
+        const shape = open >= 0.5
+          ? { phi0: rnd(0.1, 0.2) + (k ? 0 : 0.08), a1: rnd(0.3, 0.5) * open, a2: rnd(0.9, 1.3) * open }
+          : { phi0: rnd(0.3, 0.4), a1: rnd(-0.3, -0.1), a2: rnd(-0.4, -0.2) };          // closed bud
+        addPetal(fr, {
+          L: L * rnd(0.94, 1.04) * (k ? 0.95 : 1), W: L * rnd(0.27, 0.31), az: base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-0.1, 0.1),
+          ...shape, tw: rnd(-0.3, 0.3), bend: rnd(-0.05, 0.05), k: rnd(0.22, 0.38), ruf: rnd(0.04, 0.09), fr: rnd(8, 12), ph: rnd(0, TAU), width: oval,
+        }, st, nPts, open >= 0.5 ? 260 : 80);
+      }
+      if (open >= 0.5) for (let i = 0; i < 3; i++) {                  // pale stamens glowing in the cup
+        const a = base + i * TAU / 3 + 0.5, len = L * rnd(0.42, 0.52), sp = 0.12, ca = Math.cos(a), sa = Math.sin(a);
+        for (let k = 0; k < 220; k++) { const t = rand(); put(PTS, fr.pt([ca * sp * len * t, sa * sp * len * t, len * t]), scl([0.7, 0.8, 1.0], b * rnd(0.7, 1.1)), Z3, rand(), 0); }
+        const tip = [ca * sp * len, sa * sp * len, len];
+        for (let k = 0; k < 320; k++) {
+          const p = fr.pt([tip[0] + rnd(-1, 1) * 0.02 * L, tip[1] + rnd(-1, 1) * 0.02 * L, tip[2] + rnd(-1, 1) * 0.07 * L]);
+          put(PTS, p, scl([1.0, 0.92, 0.72], b * rnd(0.8, 1.1)), Z3, rand(), 0);
+          if (k % 20 === 0) addGlow(p, scl([0.6, 0.55, 0.4], b), rnd(2, 4), 0.3);
+        }
+      }
+      // glowing stalk down to the moss
+      const bot = [center[0] + rnd(-0.1, 0.1), groundY(center[0], center[2]), center[2] + rnd(-0.1, 0.1)];
+      const mid = add3(center, A, -Math.min(0.5 * L, (center[1] - bot[1]) * 0.5));
+      addTube(center, mid, bot, t => L * (0.05 - 0.02 * t), 4000 * b + 600, (t, n, diff, p) => {
+        const c = scl(mix3([0.4, 0.6, 1.0], [0.06, 0.16, 0.55], smooth(0, 0.8, t)), (0.5 + 0.6 * diff) * b * rnd(0.8, 1.15));
+        if (rand() < 0.03) addGlow(p, scl(c, 0.06), rnd(6, 10), 0.08);
+        return c;
+      });
+    }
+
+    function buildScene() {
+      // far, dimmer flowers
+      [[[-2.3, -0.4, -2.8], [-0.3, 1, 0.2], 0.9, 0.3], [[2.4, -0.2, -3.2], [0.2, 1, 0.3], 1.0, 0.26], [[1.7, -1.0, -1.6], [0.3, 1, 0.1], 0.6, 0.38]]
+        .forEach(([c, a, L, b]) => addCrocus(c, a, L, b, 5000, rnd(0.7, 1)));
+      const from = PTS.length / 11, hf = HAIR.length, gf = GLOW.length;        // skip the far flowers
+      // the glowing flower and its buds
+      addCrocus(MAINC, [0.05, 1, 0.4], 1.6, 1.0, 36000, 1);
+      addCrocus([-1.25, -1.05, 0.6], [-0.15, 1, 0.2], 0.55, 0.95, 5000, 0);
+      addCrocus([-0.7, -1.2, 1.0], [0.2, 1, 0.3], 0.35, 0.9, 3500, 0);
+      addCrocus([1.25, -0.75, -0.6], [0.2, 1, 0.1], 0.6, 0.7, 5000, 0.55);
+      for (let i = 0; i < 40; i++) {                                   // soft halo around the bloom
+        const p = add3(MAINC, [rnd(-0.7, 0.7), rnd(0.2, 1.4), rnd(-0.3, 0.3)]);
+        addGlow(p, [0.025, 0.06, 0.2], rnd(30, 60), 0.1);
+      }
+      harvest(1, from, hf, gf, [0.05, 0.1, 0.35], 1.4, true);
+    }
+    buildScene();
+  }
+  { // ---------- Ember Lily ----------
+    _s = 31337;
+    const LC = norm([-0.55, -0.3, 0.78]), LO = norm([0.4, 0.7, 0.6]);   // cyan key light, warm orange light
+    LIGHT = LC;
+
+    const CYAN = [0.18, 0.78, 1.0], ORNG = [1.0, 0.50, 0.14], AMB = [0.015, 0.06, 0.17];
+    // pools of warm light falling across the petals
+    const SPOTS = [[[-0.85, 0.95, 0.35], 0.55, 1.0], [[1.05, 0.55, 0.3], 0.45, 0.95], [[-1.35, -0.35, 0.25], 0.3, 0.6], [[0.25, 1.4, 0.2], 0.35, 0.6]];
+    const spotO = p => SPOTS.reduce((s, [c, r2, k]) => s + k * Math.exp(-((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2) / r2), 0);
+    function lit(alb, n, p, k = 1) {
+      const dc = Math.max(0, dot(n, LC)), dO = Math.max(0, dot(n, LO)) * 0.6 + 0.4, so = Math.min(1.3, spotO(p));
+      const spec = Math.pow(Math.max(0, dot(n, norm(add3(LC, [0, 0, 1])))), 18) * 0.55;   // wet white sheen
+      return [0, 1, 2].map(q => Math.min(1, (alb[q] * (AMB[q] + CYAN[q] * dc * 1.05 + ORNG[q] * dO * so * 1.25) + spec) * k));
+    }
+
+    const lilyStyle = dim => ({
+      dew: dim > 0.6 ? 0.009 : 0.003, dewCol: [0.75, 0.95, 1.0],
+      dewSize: u => rand() < 0.05 + 0.12 * smooth(0.7, 1, u) ? rnd(3, 6) : rnd(1, 2.2),   // fat drops gather at the tips
+      color(u, v, av, front, W, n, diff) {
+        let alb = front ? mix3([0.96, 0.98, 1.0], [1.0, 0.9, 0.75], (1 - smooth(0.0, 0.35, u)) * 0.6) : [0.8, 0.88, 1.0];
+        if (front && av < 0.06) alb = mix3(alb, [0.85, 0.92, 1.0], 0.5);
+        let g = 0.8 + 0.3 * rand(); if (rand() < 0.07) g *= 1.7;     // dewy grain texture
+        const depth = 0.3 + 0.7 * smooth(-1.4, 0.3, W[2]);
+        return lit(alb, n, W, dim * g * depth * (front ? 1 : 0.7));
+      },
+      hairBase: [0.4, 0.75, 0.95], hairTip: [0.85, 0.97, 1.0], hairLen: 0.5, hairK: dim,
+    });
+
+    function addBigLily(center, axis, L, dim, n) {
+      const fr = frame(center, norm(axis)), base = rnd(0, TAU), st = lilyStyle(dim);
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
+        addPetal(fr, {
+          L: L * rnd(0.9, 1.05), W: L * (k ? rnd(0.19, 0.22) : rnd(0.15, 0.17)), az: base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-0.1, 0.1),
+          phi0: rnd(0.75, 0.95), a1: rnd(0.3, 0.55), a2: rnd(0.5, 1.1), tw: rnd(-0.9, 0.9), bend: rnd(-0.15, 0.15),
+          k: rnd(0.28, 0.42), ruf: rnd(0.06, 0.12), fr: rnd(12, 18), ph: rnd(0, TAU),
+        }, st, k ? n : (n * 0.85) | 0, dim > 0.6 ? 500 : 150);
+      }
+    }
+
+    function addHangingStamens(c, axis) {
+      const A = norm(axis);
+      for (let i = 0; i < 7; i++) {
+        const pist = i === 6, sx = pist ? rnd(-0.1, 0.1) : (i - 2.5) * 0.28 + rnd(-0.12, 0.12);
+        const start = add3(c, A, 0.08);
+        const ctrl = [c[0] + sx * 0.35, c[1] + rnd(-0.05, 0.15), c[2] + rnd(0.95, 1.2)];
+        const end = [c[0] + sx, c[1] - rnd(0.95, 1.35) * (pist ? 1.1 : 1), c[2] + rnd(1.15, 1.45)];
+        addTube(start, ctrl, end, () => pist ? 0.022 : 0.013, pist ? 1500 : 1000, (t, n, diff, p) =>
+          mix3(lit(mix3([1.0, 0.86, 0.55], [1.0, 0.7, 0.35], t), n, p, (0.8 + 0.4 * rand()) * 1.3), scl([1.0, 0.68, 0.3], rnd(0.6, 1)), 0.55), 30);
+        if (!pist) {                                                   // long dark anther, pivoting on its filament
+          const T = bezT(start, ctrl, end, 1), dir = norm([T[0] + rnd(-0.5, 0.5), T[1], T[2] * 0.3 + rnd(-0.2, 0.2)]);
+          const o1 = norm(cross(dir, [0, 0, 1])), o2 = cross(dir, o1), al = rnd(0.2, 0.26), rad = 0.05;
+          for (let k = 0; k < 3200; k++) {
+            const s = rnd(-1, 1), th = rnd(0, TAU), r = rad * Math.sqrt(1 - s * s * 0.9);
+            const n = add3(mul3(o1, Math.cos(th)), o2, Math.sin(th)), p = add3(add3(end, dir, s * al), n, r);
+            let col = mix3([0.09, 0.045, 0.03], [0.22, 0.09, 0.04], rand());
+            if (rand() < 0.12) col = [0.55, 0.22, 0.06];               // rusty pollen
+            col = add3(col, CYAN, 0.12 * Math.max(0, dot(n, LC)));    // cool rim light
+            put(PTS, p, scl(col, 1), Z3, rand(), 0);
+            if (rand() < 0.01) addGlow(p, [0.5, 0.2, 0.05], 1.5, 0.2);
+          }
+        } else {                                                       // three-lobed stigma
+          for (let k = 0; k < 900; k++) {
+            const lobe = (k % 3) * TAU / 3, d = norm([Math.cos(lobe) + rnd(-.5, .5), rnd(-0.6, 0.2), Math.sin(lobe) + rnd(-.5, .5)]);
+            const p = add3(end, d, rnd(0.02, 0.06));
+            put(PTS, p, lit([0.95, 0.9, 0.7], d, p, rnd(0.9, 1.3)), Z3, rand(), 0);
+          }
+        }
+      }
+    }
+
+    function buildScene() {
+      addBigLily([-2.1, 2.5, -1.3], [-0.3, 0.5, 1], 1.6, 0.38, 9000);   // neighbours sinking into the dark
+      addBigLily([2.7, 1.7, -1.1], [0.5, 0.2, 1], 1.5, 0.42, 9000);
+      addBigLily([2.4, -2.6, -1.5], [0.3, -0.4, 1], 1.5, 0.35, 8000);
+      addBigLily([-2.6, -2.3, -1.8], [-0.4, -0.3, 1], 1.4, 0.3, 8000);
+      const from = PTS.length / 11, hf = HAIR.length, gf = GLOW.length;        // skip the neighbours
+      const C = [0.1, 0.45, 0], A = [0.06, 0.22, 1];
+      addBigLily(C, A, 2.25, 1, 80000);
+      addHangingStamens(C, A);
+      harvest(2, from, hf, gf, [0.1, 0.3, 0.1], 0.88, false, 0.86);
+    }
+    buildScene();
+  }
+}
+
+// ================= page state =================
+const $$ = s => [...document.querySelectorAll(s)];
+const names = $$('.names a'), notes = $$('.note'), pauseBtn = document.getElementById('pause');
+const ACCENT = ['#ffb27a', '#8fb4ff', '#7fe3ff'];
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let want = Math.max(0, ['#midnight-bloom', '#moonglow', '#ember-lily'].indexOf(location.hash));
+let touring = !still, paused = still, dwell = 0;
+pauseBtn.textContent = paused ? 'Play motion' : 'Pause motion';
+
+function select(i, byHand) {
+  if (byHand) touring = false;
+  want = (i + 3) % 3; dwell = 0;
+  names.forEach((a, k) => a.classList.toggle('on', k === want));
+  notes.forEach((n, k) => n.classList.toggle('on', k === want));
+  document.documentElement.style.setProperty('--accent', ACCENT[want]);
+}
+select(want);
+
+names.forEach((a, i) => {
+  let timer;                                        // a short pause, so sweeping across the list doesn't flicker
+  a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') timer = setTimeout(select, 90, i, true); });
+  a.addEventListener('pointerleave', () => clearTimeout(timer));
+  a.addEventListener('focus', () => { if (a.matches(':focus-visible')) select(i, true); });
+});
+pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Play motion' : 'Pause motion'; });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (d) { select(want + d, true); e.preventDefault(); }
+});
+const fits = () => document.documentElement.scrollHeight <= innerHeight + 2;   // leave real scrolling alone
+let wheelLock = 0;
+addEventListener('wheel', e => {
+  const now = performance.now();
+  if (e.ctrlKey || !fits() || Math.abs(e.deltaY) < 8 || now < wheelLock) return;
+  wheelLock = now + 900; select(want + Math.sign(e.deltaY), true);
+}, { passive: true });
+let touch = null;
+addEventListener('touchstart', e => { touch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+addEventListener('touchend', e => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) select(want - Math.sign(dx), true);
+}, { passive: true });
+
+// ================= render =================
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false });
+if (gl) start(); else pauseBtn.hidden = true;       // without WebGL the page is still a working list of links
+
+function start() {
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  const N = small ? 130000 : 240000;
+
+  const FLOW = `
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y*1.9 + t*0.55) + 0.6*sin(p.z*3.1 + p.x*1.3 + t*0.37),
+    sin(p.x*2.2 + t*0.47 + 1.7) + 0.6*sin(p.z*2.7 - t*0.41 + p.y*0.9),
+    sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
+}
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uZoom, uPush; uniform vec2 uOff, uPtr;
+vec3 sway(vec3 p, float s){
+  p += 0.045 * flow(p, uT) + 0.012 * flow(p*3.7 + 4.0, uT*1.9);
+  return p + 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+}
+vec4 project(vec3 p, float bias, out float w){
+  vec3 q = uR * p;
+  vec2 d = q.xy - uPtr;                                         // the pointer parts the petals like a breath
+  float f = uPush * exp(-dot(d, d) * 9.0);
+  q.xy += d * f * 1.1; q.z += f * 0.22;
+  w = 6.0 - uZoom - q.z;
+  return vec4((q.x*uF + uOff.x*w)/uAsp, q.y*uF + uOff.y*w, (-q.z*0.15 - bias)*w, w);
+}`;
+  // petals: every point travels from its place in flower A to its place in flower B
+  const PETAL_VS = `
+attribute vec3 aA, aB; attribute vec4 cA, cB;
+uniform float uM;
+varying vec3 vC;
+${FLOW}
+void main(){
+  float s = cB.a, late = 0.6*s + 0.4*min(1.0, length(aB.xy)*0.5);
+  float k = clamp(uM*1.7 - late*0.7, 0.0, 1.0), e = k*k*k*(k*(k*6.0 - 15.0) + 10.0);
+  float air = sin(3.14159*k);                                   // 0 at rest, 1 in mid-flight
+  vec3 p = mix(aA, aB, e);
+  float a = air*air*(0.5 + 1.1*s), c = cos(a), n = sin(a);
+  p.xy = mat2(c, n, -n, c) * p.xy;
+  p += air * (0.34*flow(p*0.9 + s*1.5, uT*1.6 + 3.0) + vec3(0.0, 0.0, 1.5*(s - 0.35)));
+  float w; gl_Position = project(sway(p, s), 0.0, w);
+  gl_PointSize = max(1.0, uPs * 6.0 / max(w, 0.4) * (1.0 - 0.5*air));
+  vC = mix(cA.rgb, cB.rgb, e) * (1.0 + 0.5*air);
+}`;
+  const PETAL_FS = `precision mediump float; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.0); }`;
+  // everything soft: hairs (lines), dew and pollen (glow), bokeh discs
+  const SOFT_VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
+uniform float uAlpha, uKind; uniform vec3 uTint;
+varying vec4 vC; varying float vK;
+${FLOW}
+void main(){
+  float s = aSF.x, tip = aSF.y, size = 1.0, a = uAlpha * (1.0 - 0.45*tip), w;
+  vec3 p = sway(aPos, s);
+  if (uKind < 0.5) {
+    vec3 hv = aVec * (1.0 + 0.45*sin(uT*0.55)) * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+    p += tip * (hv + length(aVec)*0.4*vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0)));
+  } else {
+    size = aVec.x;
+    a *= max(0.0, 1.0 - aVec.y + aVec.y*sin(uT*(0.7 + s*2.6) + s*60.0));
+  }
+  gl_Position = project(p, uKind < 0.5 ? 0.004 : 0.002, w);
+  gl_PointSize = uPs * 6.0 / max(w, 0.4) * size;
+  vC = vec4(aCol * uTint, a); vK = uKind;
+}`;
+  const SOFT_FS = `precision mediump float; varying vec4 vC; varying float vK;
+void main(){
+  if (vK < 0.5) { gl_FragColor = vec4(vC.rgb * vC.a, 1.0); return; }
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  if (r > 1.0) discard;
+  float a = vK < 1.5 ? exp(-r*r*6.0) + 0.7*(1.0 - smoothstep(0.12, 0.32, r))
+                     : (1.0 - smoothstep(0.8, 1.0, r)) * (0.55 + 0.45*r*r);
+  gl_FragColor = vec4(vC.rgb * a * vC.a, 1.0);
+}`;
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, a = {};
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i--;) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); }
+    return { p, u, a };
+  }
+  const petal = program(PETAL_VS, PETAL_FS), soft = program(SOFT_VS, SOFT_FS);
+
+  const upload = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+  const softBuf = data => ({ b: upload(data), n: data.length / 11 });
+  const attr = (loc, b, size, type, normed, stride, off) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, normed, stride, off); };
+  function useProgram(prg) {
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
+    gl.useProgram(prg.p);
+  }
+  function drawSoft(o, mode, kind, alpha, tint = [1, 1, 1]) {
+    if (!o || alpha < 0.004) return;
+    attr(soft.a.aPos, o.b, 3, gl.FLOAT, false, 44, 0); attr(soft.a.aCol, o.b, 3, gl.FLOAT, false, 44, 12);
+    attr(soft.a.aVec, o.b, 3, gl.FLOAT, false, 44, 24); attr(soft.a.aSF, o.b, 2, gl.FLOAT, false, 44, 36);
+    gl.uniform1f(soft.u.uKind, kind); gl.uniform1f(soft.u.uAlpha, alpha); gl.uniform3fv(soft.u.uTint, tint);
+    gl.drawArrays(mode, 0, o.n);
+  }
+
+  // before the first flower arrives: a wide, dim ring of dust
+  const R = Math.random, rr = (a, b) => a + R() * (b - a);
+  const dustPos = new Float32Array(N * 3), dustCol = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N - 0.5) * Math.PI * 2, r = 1.2 + 4.2 * Math.sqrt(R()), g = Math.pow(R(), 5) * 150 + 5;
+    dustPos.set([Math.cos(a) * r, Math.sin(a) * r, rr(-3, 1)], i * 3);
+    dustCol.set([g * 0.55, g * 0.7, g, R() * 255], i * 4);
+  }
+  const DUST = { pos: upload(dustPos), col: upload(dustCol), ps: 0.7, tint: [0.3, 0.4, 0.8] };
+
+  const bokeh = [], motes = [];
+  for (let i = 0; i < 46; i++) { const g = rr(0.05, 0.17); bokeh.push(rr(-6, 6), rr(-3.4, 3.4), rr(-6, -3), g, g, g, rr(24, 72), 0.15, 0, R(), 0); }
+  for (let i = 0; i < 150; i++) { const g = rr(0.2, 0.7); motes.push(rr(-4, 4), rr(-2.4, 2.4), rr(-2, 1.6), g, g, g, rr(1, 2.4), 0.7, 0, R(), 0); }
+  const BOKEH = softBuf(new Float32Array(bokeh)), MOTES = softBuf(new Float32Array(motes));
+
+  const flowers = [null, null, null];
+  const LOOK = [{ ps: 2.75, tint: [0.5, 0.45, 1.0] }, { ps: 2.75, tint: [0.25, 0.5, 1.3] }, { ps: 2.95, tint: [0.3, 0.9, 1.1] }];
+  function plant(m) {
+    flowers[m.id] = { pos: upload(m.pos), col: upload(m.col), hair: softBuf(m.hair), glow: softBuf(m.glow), ...LOOK[m.id] };
+  }
+  const growHere = () => setTimeout(() => garden(N, plant), 30);
+  try {
+    const url = URL.createObjectURL(new Blob([`(${garden})(${N}, (m, t) => postMessage(m, t)); close();`], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    worker.onmessage = e => plant(e.data);
+    worker.onerror = e => { e.preventDefault(); if (!flowers[0]) growHere(); };
+  } catch { growHere(); }
+
+  let wide = true;
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+    wide = innerWidth > 760 && innerWidth > innerHeight;
+  }
+  addEventListener('resize', resize); resize();
+
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0, push: 0 };
+  addEventListener('pointermove', e => {
+    if (still) return;
+    mouse.tx = e.clientX / innerWidth * 2 - 1; mouse.ty = e.clientY / innerHeight * 2 - 1;
+    mouse.push = Math.min(1, mouse.push + 0.12);
+  });
+
+  // clicking a flower dives into it before the scene page opens
+  let leaving = 0;
+  $$('.names a, .enter').forEach(a => a.addEventListener('click', e => {
+    if (still || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); if (leaving) return;
+    select($$('.names a').findIndex(n => n.href === a.href), true);
+    leaving = performance.now(); document.body.classList.add('leaving');
+    setTimeout(() => { location.href = a.href; }, 820);
+  }));
+  addEventListener('pageshow', e => { if (e.persisted) { leaving = 0; document.body.classList.remove('leaving'); } });
+
+  const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  let from = DUST, to = DUST, m = 1, dir = 1, t = 4, last = performance.now();
+
+  function steer(dt) {
+    const goal = flowers[want];
+    if (goal && m >= 1 && to !== goal) { from = to; to = goal; m = still ? 1 : 0; dir = 1; }
+    if (m >= 1 && dir > 0) return;
+    if (goal) dir = goal === from ? -1 : 1;                     // changed your mind: fly back
+    const rush = goal && goal !== from && goal !== to ? 2.6 : 1;
+    m += dir * dt / (from === DUST ? 3.4 : 2.5) * rush;
+    if (m <= 0) { [from, to] = [to, from]; m = 1; dir = 1; }
+    m = Math.min(1, m);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) t += dt;
+    if (touring && !paused && !leaving && m >= 1 && to === flowers[want] && (dwell += dt) > 7) select(want + 1);
+    steer(dt);
+
+    mouse.x += (mouse.tx - mouse.x) * 0.05; mouse.y += (mouse.ty - mouse.y) * 0.05; mouse.push *= 0.965;
+    const ay = Math.sin(t * 0.23) * 0.12 + mouse.x * 0.28, ax = Math.sin(t * 0.17 + 1) * 0.05 + mouse.y * 0.16;
+    const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+    const rot = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+    const asp = cv.width / cv.height, dive = leaving ? smooth(0, 900, now - leaving) : 0;
+    const F = wide ? Math.min(3, 6 * asp / 1.9) : Math.min(2.4, 6 * asp / 2.15), off = wide ? [asp * 0.36, 0] : [0, 0.27];
+    off[0] *= 1 - dive; off[1] *= 1 - dive;
+    const scale = Math.min(cv.height, cv.width * 1.2) / 900;
+    const base = Math.max(1.3, scale) * (small ? 1.3 : 1);      // petals need a minimum size to stay solid
+    const ptr = [(mouse.tx * asp - off[0]) * 6 / F, (-mouse.ty - off[1]) * 6 / F];
+    const common = u => {
+      gl.uniformMatrix3fv(u.uR, false, rot); gl.uniform1f(u.uT, t); gl.uniform1f(u.uF, F); gl.uniform1f(u.uAsp, asp);
+      gl.uniform1f(u.uZoom, dive * 3.6); gl.uniform1f(u.uPush, mouse.push); gl.uniform2fv(u.uOff, off); gl.uniform2fv(u.uPtr, ptr);
+    };
+    const mixv = from.tint.map((v, i) => v + (to.tint[i] - v) * smooth(0.2, 0.9, m));
+
+    gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+
+    useProgram(petal); common(petal.u);
+    gl.uniform1f(petal.u.uM, m); gl.uniform1f(petal.u.uPs, base * (from.ps + (to.ps - from.ps) * m));
+    attr(petal.a.aA, from.pos, 3, gl.FLOAT, false, 0, 0); attr(petal.a.cA, from.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    attr(petal.a.aB, to.pos, 3, gl.FLOAT, false, 0, 0); attr(petal.a.cB, to.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    gl.drawArrays(gl.POINTS, 0, N);
+
+    useProgram(soft); common(soft.u); gl.uniform1f(soft.u.uPs, Math.max(0.5, scale) * 2.5);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    drawSoft(BOKEH, gl.POINTS, 2, 1, mixv);
+    drawSoft(MOTES, gl.POINTS, 1, 1, mixv);
+    const out = m >= 1 ? 0 : 1 - smooth(0, 0.22, m), into = smooth(0.84, 1, m);
+    for (const [f, k] of [[from, out], [to, into]]) { drawSoft(f.hair, gl.LINES, 0, 0.4 * k); drawSoft(f.glow, gl.POINTS, 1, k); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
 </body>
 </html>

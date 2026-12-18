@@ -1,61 +1,30 @@
 # Flowers
 
-A small collection of generative, audio-reactive 3D flower scenes. Each one is a single self-contained HTML file. It uses raw WebGL and the Web Audio API, with no dependencies, build step or assets.
+Three generative 3D flowers with live synthesized music, drawn point by point in raw WebGL.
 
-| # | Page | Title |
-|---|------|-------|
-| I | [`midnight-bloom.html`](midnight-bloom.html) | Midnight Bloom |
-| II | [`moonglow.html`](moonglow.html) | Moonglow |
-| III | [`ember-lily.html`](ember-lily.html) | Ember Lily |
+**[See it live → hasanmb25.github.io/Flowers](https://hasanmb25.github.io/Flowers/)**
 
-## Ember Lily
+[![The Flowers landing page, showing Midnight Bloom](preview.jpg)](https://hasanmb25.github.io/Flowers/)
 
-A lily built from a procedural point cloud and lit by a cool cyan key light and a warm orange accent. Its petals carry dew, pollen, sparks, fine hairs and bokeh. A synthesized soundtrack, *Ember & Ice*, plays with it, and the flower's glow and hair motion pulse with the audio level.
+## The live page
 
-### Run it
+The landing page is one cloud of about 240,000 points. Pick a flower and the cloud comes apart and grows into it. Open one to enter its full scene, with sound.
 
-Open `ember-lily.html` in any modern browser with WebGL support, then click the screen to start. You can also serve the folder locally:
+| Scene | Music |
+|-------|-------|
+| [Midnight Bloom](https://hasanmb25.github.io/Flowers/midnight-bloom.html) | *Dewfall Nocturne*, electric piano and falling dew |
+| [Moonglow](https://hasanmb25.github.io/Flowers/moonglow.html) | *Lumen*, glass chimes and night wind |
+| [Ember Lily](https://hasanmb25.github.io/Flowers/ember-lily.html) | *Ember & Ice*, harp, music box and cello |
 
-```bash
-python -m http.server 8000
-# open http://localhost:8000/ember-lily.html
-```
+**Landing page:** hover, scroll, swipe or use the arrow keys to change flower.
+**In a scene:** click to start, move the mouse to look around, `Space` to pause, `M` to mute.
 
-### Controls
+## How it works
 
-| Input | Action |
-|-------|--------|
-| Click (intro screen) | Bloom the flower and start the audio |
-| Mouse move | Orbit and tilt the camera slightly |
-| `Space` | Pause or resume the animation |
-| `M` | Mute or unmute the sound |
-| Nav pills (I / II / III) | Switch between the scenes |
-| Sound button | Toggle audio |
+- Petals are parametric surfaces sampled into points, with separate layers for hairs, dew and bokeh.
+- The music is generated live with the Web Audio API, and the flowers pulse with it.
+- Each page is a single HTML file with no libraries, build step, 3D models or audio files.
 
-The HUD fades out and the cursor hides after a few seconds of inactivity.
+## Run it locally
 
-### How it works
-
-- **Point-cloud rendering**: Petals are parametric surfaces (curvature profile, width, ruffles, twist and bend). They are sampled into tens of thousands of points, which are drawn with WebGL in several layers: opaque points, hair lines, connection lines, additive glow (dew, pollen, sparks) and bokeh discs.
-- **Deterministic**: A seeded LCG random generator makes the flower the same on every load.
-- **Procedural audio**: The music is synthesized live with Web Audio oscillators. There are no audio files. Playback pauses when the tab is hidden.
-- **Responsive**: The canvas scales to the window, and the device pixel ratio is capped at 2 for performance.
-
-## Requirements
-
-- A browser with WebGL and Web Audio support (current Chrome, Edge, Firefox or Safari).
-- A GPU capable of drawing a large number of points. Integrated graphics are fine.
-
-## Project structure
-
-```
-flowers/
-├── midnight-bloom.html
-├── moonglow.html
-├── ember-lily.html
-└── README.md
-```
-
-## License
-
-Add a license of your choice before publishing, for example MIT.
+Clone the repo and open `index.html` in any modern browser.
